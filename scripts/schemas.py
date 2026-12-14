@@ -1,7 +1,7 @@
 """Core Pydantic v2 schemas for the Wazuh-Suricata-AI monitoring pipeline."""
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -40,7 +40,7 @@ class ManifestCase(BaseModel):
         default_factory=list,
         description="Valid rule IDs for positive cases (empty for negative cases)",
     )
-    notes: Optional[str] = Field(default=None, description="Optional scenario description")
+    notes: str | None = Field(default=None, description="Optional scenario description")
 
     @model_validator(mode="after")
     def validate_rules_consistency(self) -> "ManifestCase":
@@ -78,7 +78,7 @@ class NormalizedEvent(BaseModel):
     rule_id: str = Field(..., min_length=1)
     event_time: datetime
     ingest_time: datetime
-    src_ip: Optional[str] = None
+    src_ip: str | None = None
     evidence: str = Field(..., min_length=1, description="Raw snippet or payload excerpt for grounding")
     collector_mode: CollectorMode
 
