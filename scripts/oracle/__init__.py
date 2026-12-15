@@ -1,0 +1,71 @@
+"""Stage 4 Oracle evaluation and B0 vs B1 metrics package."""
+
+from scripts.oracle.evaluator import (
+    ALL_FAMILIES,
+    CaseEvalResult,
+    build_family_rule_index,
+    evaluate_case,
+)
+from scripts.oracle.metrics import (
+    compare_reports,
+    compute_metric_slice,
+    compute_metrics,
+    format_metric_value,
+)
+from scripts.oracle.models import (
+    B0B1ComparisonReport,
+    ConfigProfile,
+    FamilyComparisonDelta,
+    MetricScope,
+    MetricSlice,
+    NegativeRuleScope,
+    OracleCompareConfig,
+    OracleReport,
+    OracleRunConfig,
+    OutOfScopeAlert,
+    OutOfScopeReason,
+)
+from scripts.oracle.runner import (
+    CASES_CSV_FIELDNAMES,
+    COMPARISON_CSV_FIELDNAMES,
+    DuplicateCaseSummaryError,
+    MissingCaseSummaryError,
+    RunMetadataMismatchError,
+    UnknownEventCaseError,
+    compare_runs,
+    evaluate_run,
+    read_cases_csv,
+    write_cases_csv,
+)
+
+__all__ = [
+    "ALL_FAMILIES",
+    "CASES_CSV_FIELDNAMES",
+    "COMPARISON_CSV_FIELDNAMES",
+    "B0B1ComparisonReport",
+    "CaseEvalResult",
+    "ConfigProfile",
+    "DuplicateCaseSummaryError",
+    "FamilyComparisonDelta",
+    "MetricScope",
+    "MetricSlice",
+    "MissingCaseSummaryError",
+    "NegativeRuleScope",
+    "OracleCompareConfig",
+    "OracleReport",
+    "OracleRunConfig",
+    "OutOfScopeAlert",
+    "OutOfScopeReason",
+    "RunMetadataMismatchError",
+    "UnknownEventCaseError",
+    "build_family_rule_index",
+    "compare_reports",
+    "compare_runs",
+    "compute_metric_slice",
+    "compute_metrics",
+    "evaluate_case",
+    "evaluate_run",
+    "format_metric_value",
+    "read_cases_csv",
+    "write_cases_csv",
+]
