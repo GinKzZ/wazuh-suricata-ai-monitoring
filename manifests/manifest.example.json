@@ -1,0 +1,39 @@
+{
+  "manifest_version": "1.0.0",
+  "suricata_version": "7.0.8",
+  "wazuh_version": "4.9.2",
+  "cases": [
+    {
+      "case_id": "N1-POS-01",
+      "family": "N1",
+      "split": "dev",
+      "expected_alert": true,
+      "evidence_path": "data/raw/network/n1_pos_01.pcap",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_origin": "vm2-http-lab",
+      "ingest_window": {
+        "start": "2026-12-09T10:00:00Z",
+        "end": "2026-12-09T10:00:30Z"
+      },
+      "expected_rule_ids": [
+        "9100001"
+      ],
+      "notes": "HTTP GET path traversal targeting lab canary file"
+    },
+    {
+      "case_id": "H2-NEG-01",
+      "family": "H2",
+      "split": "dev",
+      "expected_alert": false,
+      "evidence_path": "data/raw/host/h2_neg_01_auth.log",
+      "sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+      "source_origin": "vm1-ssh-host",
+      "ingest_window": {
+        "start": "2026-12-09T10:05:00Z",
+        "end": "2026-12-09T10:06:00Z"
+      },
+      "expected_rule_ids": [],
+      "notes": "Control negative case: 2 failed SSH attempts below burst threshold"
+    }
+  ]
+}
