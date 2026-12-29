@@ -1,0 +1,32 @@
+[project]
+name = "wazuh-suricata-ai-monitoring"
+version = "0.1.0"
+description = "Security alert monitoring with Wazuh, Suricata, and evidence-grounded AI triage"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27.0",
+    "pandas>=3.1.2",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.0.1",
+    "pyyaml>=6.0.2",
+    "streamlit>=1.40.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
