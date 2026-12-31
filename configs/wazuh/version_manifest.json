@@ -1,0 +1,61 @@
+{
+  "manifest_version": "1.0.0",
+  "component": "vm1-wazuh-host",
+  "owner": "L",
+  "merge_target": "configs/version_manifest.json",
+  "locked_at_utc": "2026-12-23T06:40:00Z",
+  "os": {
+    "distro": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-151-generic",
+    "rsyslog_enabled": true
+  },
+  "wazuh": {
+    "version": "4.9.2",
+    "revision": "40921",
+    "type": "server",
+    "apt_packages_held": [
+      "wazuh-manager",
+      "wazuh-indexer",
+      "wazuh-dashboard"
+    ],
+    "deployment_topology": "all-in-one",
+    "collector_mode": "batch",
+    "total_ram_gib": 7.76,
+    "peak_ram_gib_week2": 2.56,
+    "min_available_ram_gib_week2": 5.19,
+    "peak_swap_mib_week2": 0.8,
+    "disk_total_gib": 29.0,
+    "disk_expanded_total_gib": 60.0,
+    "disk_used_gib_week2": 16.0,
+    "disk_used_pct_week2": 57,
+    "snapshot_02_created": true
+  },
+  "profiles": {
+    "B0": {
+      "snapshot_name": "03_b0_baseline_locked",
+      "fim_snippet_path": "configs/wazuh/b0_fim_syscheck.xml",
+      "ossec_conf_path": "configs/wazuh/b0_ossec.conf",
+      "ossec_conf_sha256": "PENDING_VM1_BACKUP",
+      "local_rules_path": "rules/b0_baseline/wazuh/local_rules.xml",
+      "local_rules_sha256": "PENDING_VM1_BACKUP",
+      "evaluated_default_rules": {
+        "H1_FIM": ["550", "553", "554"],
+        "H2_SSH_BURST": ["5712", "5720", "5763"],
+        "SURICATA_WRAPPERS": ["86600", "86601", "86602", "86603"]
+      }
+    },
+    "B1": {
+      "snapshot_name": "04_b1_tuned_locked",
+      "fim_snippet_path": "configs/wazuh/b1_fim_syscheck.xml",
+      "ossec_conf_path": "configs/wazuh/b1_ossec.conf",
+      "ossec_conf_sha256": "PENDING_VM1_DEPLOY",
+      "local_rules_path": "rules/b1_tuned/wazuh/local_rules.xml",
+      "local_rules_sha256": "PENDING_FINAL_LOCK",
+      "custom_rules": {
+        "H1_FIM": "100201",
+        "H2_SSH_BURST": "100202",
+        "CONTROL_MARKER": "100999"
+      }
+    }
+  }
+}

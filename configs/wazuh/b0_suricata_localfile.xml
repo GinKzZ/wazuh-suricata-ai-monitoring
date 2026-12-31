@@ -1,0 +1,31 @@
+<!--
+  Wazuh Manager ossec.conf snippet for Suricata EVE JSON ingestion (B0 and B1).
+  Where to insert on VM1:
+    /var/ossec/etc/ossec.conf (inside <ossec_config> ... </ossec_config>)
+
+  Mode selection:
+    - Option A (Recommended for deterministic 64-run B0/B1 evaluation): Batch mode on VM1.
+      Transfer each case's eve.json from VM2 with sha256sum verification and append to
+      /var/log/lab_ingest/suricata_eve.json.
+    - Option B (Optional Live Agent): Put the same <localfile> block inside VM2 Wazuh Agent's
+      /var/ossec/etc/ossec.conf pointing directly to /var/log/suricata/eve.json.
+
+  CRITICAL WARNING (DO NOT DUPLICATE EXISTING LOCALFILE BLOCKS):
+    Default Wazuh Manager ossec.conf on Ubuntu ALREADY includes <localfile> entries for
+    /var/log/auth.log and /var/log/syslog (or journald on Ubuntu 24.04).
+    Adding duplicate <localfile> blocks for /var/log/auth.log will cause Wazuh to read
+    every SSH failure TWICE (e.g., 3 failures -> 6 events -> false positive on rule 100202).
+
+    Verification checklist on VM1 before locking Snapshot 03_b0_baseline_locked:
+      1. Confirm /var/log/auth.log and /var/log/syslog exist (install/enable rsyslog on Ubuntu 24.04 if missing).
+      2. Check existing <localfile> entries in /var/ossec/etc/ossec.conf:
+         grep -n -A3 "<localfile>" /var/ossec/etc/ossec.conf
+      3. ONLY add the /var/log/auth.log or /var/log/syslog block if it is genuinely absent.
+-->
+<ossec_config>
+  <!-- Add ONLY this block for Batch ingestion of Suricata eve.json on VM1 Manager -->
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/lab_ingest/suricata_eve.json</location>
+  </localfile>
+</ossec_config>

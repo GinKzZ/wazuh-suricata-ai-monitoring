@@ -1,0 +1,460 @@
+# Host Scenario Specification (Member L - Wazuh Core & Host Lab on VM1)
+# Compatible with:
+#   - scripts/schemas.py & scripts/validate_manifest.py (K)
+#   - scripts/collector/, scripts/normalizer/, scripts/oracle/ (K)
+#   - ai/runbook.yaml (H): H1_FIM (/opt/lab_fim/, 550/553/554/100201), H2_SSH_BURST (/var/log/auth.log, 5712/5720/5763/100202)
+#
+# Guardrail: Never embed case_id, POS/NEG, or expected_alert inside monitored file contents,
+# filenames, SSH usernames, or syslog payloads.
+
+schema_version: "1.1.0"
+wazuh_version: "4.9.2"
+vm_host: "vm1-wazuh"
+
+paths:
+  fim_monitored_dir: "/opt/lab_fim"
+  fim_outside_dir: "/opt/lab_outside"
+  ssh_auth_log: "/var/log/auth.log"
+  suricata_batch_ingest_log: "/var/log/lab_ingest/suricata_eve.json"
+  wazuh_alerts_json: "/var/ossec/logs/alerts/alerts.json"
+
+# Run isolation strategy (prevents ingest_window mismatch between live B0 & B1 host runs):
+# - Host alerts use live VM1 wall-clock timestamps, so B0 and B1 MUST export separate
+#   profile-prefixed evidence files directly under data/raw/host/ (matching .gitignore rule
+#   "!data/raw/host/*.log") and separate manifests (manifest_b0.json, manifest_b1.json).
+# - Run comparison via two `scripts/run_pipeline.py run` invocations + `--compare-with-run`.
+manifest_strategy:
+  evidence_dir: "data/raw/host"
+  evidence_path_template: "data/raw/host/{profile}_{evidence_filename}"
+  profile_manifests:
+    b0: "manifests/manifest_b0.json"
+    b1: "manifests/manifest_b1.json"
+  pipeline_invocation: "run_with_compare_flag"
+
+rule_contracts:
+  control_rule_id: "100999"
+  control_log_tag: "lab_control"
+  control_log_token: "LAB_CORRELATION_CONTROL_MARKER"
+  expected_rule_ids_by_family:
+    # B0 defaults (550 modified, 553 deleted, 554 added) + B1 custom FIM rule (100201)
+    H1:
+      - "550"
+      - "553"
+      - "554"
+      - "100201"
+    # B0 default SSH burst rules (5712, 5720, 5763) + B1 custom SSH burst rule (100202).
+    # Single-failure rules (5710, 5716, 5760) are intentionally excluded so negative cases
+    # (1-3 isolated wrong passwords) are not scored as FP by scripts/oracle/evaluator.py.
+    H2:
+      - "5712"
+      - "5720"
+      - "5763"
+      - "100202"
+
+ssh_policy:
+  # Always force explicit IPv4 loopback (never "localhost") so <same_source_ip />
+  # never splits counts between 127.0.0.1 and ::1.
+  target_host: "127.0.0.1"
+  target_port: 22
+  burst_threshold_attempts: 5
+  correlation_timeframe_sec: 60
+  # Primary reset between H2 cases: restart wazuh-manager to clear ALL correlation counters
+  # (including B0 rule 5763 timeframe=120s and 5720 timeframe=360s) cleanly in ~10s.
+  reset_method: "restart_wazuh_manager"
+  fallback_cooldown_sec:
+    b0: 130
+    b1: 65
+  lab_accounts:
+    dev: "labuser1"
+    test_group_a: "labuser2"
+    test_group_b: "labuser3"
+
+fim_baseline_files:
+  - path: "/opt/lab_fim/app_config.conf"
+    mode: "0644"
+    initial_content: |
+      service_name=internal_portal
+      listen_port=8080
+      log_level=info
+      max_connections=100
+  - path: "/opt/lab_fim/service_policy.conf"
+    mode: "0644"
+    initial_content: |
+      allow_local_only=true
+      require_checksum=true
+      audit_retention_days=30
+  - path: "/opt/lab_fim/canary_secrets.env"
+    mode: "0600"
+    initial_content: |
+      CANARY_TOKEN_ID=canary-lab-01
+      DB_HOST=127.0.0.1
+      APP_MODE=staging
+  - path: "/opt/lab_fim/audit_baseline.txt"
+    mode: "0644"
+    initial_content: |
+      baseline_record=initialized
+      integrity_scope=lab_fim_directory
+  - path: "/opt/lab_fim/cron_schedule.conf"
+    mode: "0644"
+    initial_content: |
+      # Daily maintenance schedule
+      0 2 * * * /usr/local/bin/rotate_lab_reports.sh
+
+cases:
+  # =========================================================================
+  # FAMILY H1: FILE INTEGRITY MONITORING (FIM) - 12 CASES (4 DEV + 8 TEST)
+  # =========================================================================
+
+  # --- H1 DEV (2 Positive + 2 Negative) ---
+  - case_id: "H1-POS-01"
+    family: "H1"
+    split: "dev"
+    expected_alert: true
+    evidence_filename: "h1_pos_01_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: ["550", "553", "554", "100201"]
+    action:
+      type: "append_line"
+      target_path: "/opt/lab_fim/app_config.conf"
+      content: "debug_override=true\n"
+    notes: "Append unauthorized configuration directive to monitored app_config.conf after FIM baseline."
+
+  - case_id: "H1-POS-02"
+    family: "H1"
+    split: "dev"
+    expected_alert: true
+    evidence_filename: "h1_pos_02_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: ["550", "553", "554", "100201"]
+    action:
+      type: "chmod"
+      target_path: "/opt/lab_fim/service_policy.conf"
+      new_mode: "0600"
+    notes: "Change file permissions (0644 -> 0600) on monitored service_policy.conf."
+
+  - case_id: "H1-NEG-01"
+    family: "H1"
+    split: "dev"
+    expected_alert: false
+    evidence_filename: "h1_neg_01_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: []
+    action:
+      type: "read_only"
+      target_path: "/opt/lab_fim/app_config.conf"
+      commands: ["cat", "sha256sum"]
+    notes: "Control negative: read-only inspection of monitored file without modifying content or metadata."
+
+  - case_id: "H1-NEG-02"
+    family: "H1"
+    split: "dev"
+    expected_alert: false
+    evidence_filename: "h1_neg_02_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: []
+    action:
+      type: "write_outside"
+      target_path: "/opt/lab_outside/scratch_notes.txt"
+      content: "Routine administrative note outside monitored FIM scope.\n"
+    notes: "Control negative: create and write file outside /opt/lab_fim monitored directory."
+
+  # --- H1 TEST (4 Positive + 4 Negative; distinct templates/targets from Dev) ---
+  - case_id: "H1-POS-03"
+    family: "H1"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h1_pos_03_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: ["550", "553", "554", "100201"]
+    action:
+      type: "replace_content"
+      target_path: "/opt/lab_fim/canary_secrets.env"
+      content: |
+        CANARY_TOKEN_ID=canary-lab-modified
+        DB_HOST=127.0.0.1
+        APP_MODE=override
+    notes: "Overwrite monitored canary environment file inside /opt/lab_fim."
+
+  - case_id: "H1-POS-04"
+    family: "H1"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h1_pos_04_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: ["550", "553", "554", "100201"]
+    action:
+      type: "create_file"
+      target_path: "/opt/lab_fim/unauthorized_helper.sh"
+      mode: "0755"
+      content: |
+        #!/usr/bin/env bash
+        echo "maintenance check"
+    notes: "Create new unauthorized executable file inside monitored /opt/lab_fim directory (rule 554 / 100201)."
+
+  - case_id: "H1-POS-05"
+    family: "H1"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h1_pos_05_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: ["550", "553", "554", "100201"]
+    action:
+      type: "delete_file"
+      target_path: "/opt/lab_fim/audit_baseline.txt"
+    notes: "Delete monitored baseline file inside /opt/lab_fim directory (rule 553 / 100201)."
+
+  - case_id: "H1-POS-06"
+    family: "H1"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h1_pos_06_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: ["550", "553", "554", "100201"]
+    action:
+      type: "append_and_chmod"
+      target_path: "/opt/lab_fim/cron_schedule.conf"
+      content: "*/5 * * * * /usr/local/bin/sync_cache.sh\n"
+      new_mode: "0755"
+    notes: "Append new schedule entry and elevate permissions on monitored cron_schedule.conf."
+
+  - case_id: "H1-NEG-03"
+    family: "H1"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h1_neg_03_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: []
+    action:
+      type: "read_only"
+      target_path: "/opt/lab_fim/canary_secrets.env"
+      commands: ["head", "wc"]
+    notes: "Control negative: read-only line count and preview of canary file."
+
+  - case_id: "H1-NEG-04"
+    family: "H1"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h1_neg_04_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: []
+    action:
+      type: "stat_directory"
+      target_path: "/opt/lab_fim"
+      commands: ["ls", "stat"]
+    notes: "Control negative: directory listing and metadata stat on /opt/lab_fim without changes."
+
+  - case_id: "H1-NEG-05"
+    family: "H1"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h1_neg_05_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: []
+    action:
+      type: "write_outside"
+      target_path: "/opt/lab_outside/app_cache.log"
+      content: "2026-12-22 cache refresh completed status=ok\n"
+    notes: "Control negative: modify cache log in /opt/lab_outside outside FIM monitored scope."
+
+  - case_id: "H1-NEG-06"
+    family: "H1"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h1_neg_06_fim.log"
+    source_origin: "vm1-fim-host"
+    expected_rule_ids: []
+    action:
+      type: "create_and_delete_outside"
+      target_path: "/opt/lab_outside/temp_report.tmp"
+      content: "temporary export payload\n"
+    notes: "Control negative: create and remove temporary file outside /opt/lab_fim."
+
+  # =========================================================================
+  # FAMILY H2: SSH FAILURE BURST - 12 CASES (4 DEV + 8 TEST)
+  # =========================================================================
+
+  # --- H2 DEV (2 Positive + 2 Negative) ---
+  - case_id: "H2-POS-01"
+    family: "H2"
+    split: "dev"
+    expected_alert: true
+    evidence_filename: "h2_pos_01_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: ["5712", "5720", "5763", "100202"]
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser1"
+      attempts: 5
+      interval_sec: 3
+      require_reset_after: true
+    notes: "5 failed SSH password attempts in ~15s (exact B1 burst threshold=5 within 60s)."
+
+  - case_id: "H2-POS-02"
+    family: "H2"
+    split: "dev"
+    expected_alert: true
+    evidence_filename: "h2_pos_02_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: ["5712", "5720", "5763", "100202"]
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser1"
+      attempts: 8
+      interval_sec: 3
+      require_reset_after: true
+    notes: "8 failed SSH password attempts in ~24s (exceeds both B0=8 and B1=5 burst thresholds)."
+
+  - case_id: "H2-NEG-01"
+    family: "H2"
+    split: "dev"
+    expected_alert: false
+    evidence_filename: "h2_neg_01_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: []
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser1"
+      attempts: 1
+      interval_sec: 0
+      require_reset_after: true
+    notes: "Control negative: single mistyped SSH password; isolated failure must not count as burst."
+
+  - case_id: "H2-NEG-02"
+    family: "H2"
+    split: "dev"
+    expected_alert: false
+    evidence_filename: "h2_neg_02_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: []
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser1"
+      attempts: 2
+      interval_sec: 5
+      require_reset_after: true
+    notes: "Control negative: 2 failed SSH attempts 5s apart, well below burst threshold."
+
+  # --- H2 TEST (4 Positive + 4 Negative; distinct timings/counts/accounts from Dev) ---
+  - case_id: "H2-POS-03"
+    family: "H2"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h2_pos_03_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: ["5712", "5720", "5763", "100202"]
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser2"
+      attempts: 5
+      interval_sec: 4
+      require_reset_after: true
+    notes: "5 failed SSH attempts in ~20s targeting labuser2 (tests B1 threshold=5 vs B0=8)."
+
+  - case_id: "H2-POS-04"
+    family: "H2"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h2_pos_04_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: ["5712", "5720", "5763", "100202"]
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser2"
+      attempts: 6
+      interval_sec: 3
+      require_reset_after: true
+    notes: "6 failed SSH attempts in ~18s targeting labuser2 (mid-intensity burst caught by B1 only)."
+
+  - case_id: "H2-POS-05"
+    family: "H2"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h2_pos_05_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: ["5712", "5720", "5763", "100202"]
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser3"
+      attempts: 8
+      interval_sec: 4
+      require_reset_after: true
+    notes: "8 failed SSH attempts in ~32s targeting labuser3 (hits both B0=8 and B1=5 for fair B0/B1 test split: 5, 6, 8, 9)."
+
+  - case_id: "H2-POS-06"
+    family: "H2"
+    split: "test"
+    expected_alert: true
+    evidence_filename: "h2_pos_06_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: ["5712", "5720", "5763", "100202"]
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser3"
+      attempts: 9
+      interval_sec: 3
+      require_reset_after: true
+    notes: "9 failed SSH attempts in ~27s targeting labuser3 (high-volume burst caught by both B0 and B1)."
+
+  - case_id: "H2-NEG-03"
+    family: "H2"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h2_neg_03_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: []
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser2"
+      attempts: 1
+      interval_sec: 0
+      require_reset_after: true
+    notes: "Control negative: single SSH password error on labuser2."
+
+  - case_id: "H2-NEG-04"
+    family: "H2"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h2_neg_04_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: []
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser2"
+      attempts: 2
+      interval_sec: 4
+      require_reset_after: true
+    notes: "Control negative: 2 failed SSH attempts on labuser2 below burst threshold."
+
+  - case_id: "H2-NEG-05"
+    family: "H2"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h2_neg_05_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: []
+    action:
+      type: "ssh_failed_attempts"
+      target_user: "labuser3"
+      attempts: 3
+      interval_sec: 6
+      require_reset_after: true
+    notes: "Control negative: 3 failed SSH attempts on labuser3 (strictly below burst threshold=5)."
+
+  - case_id: "H2-NEG-06"
+    family: "H2"
+    split: "test"
+    expected_alert: false
+    evidence_filename: "h2_neg_06_auth.log"
+    source_origin: "vm1-ssh-host"
+    expected_rule_ids: []
+    action:
+      type: "ssh_failed_burst_split"
+      target_user: "labuser3"
+      clusters:
+        - attempts: 3
+          interval_sec: 3
+        - attempts: 3
+          interval_sec: 3
+      inter_cluster_sleep_sec: 65
+      require_reset_after: true
+    notes: "Boundary negative: 2 clusters of 3 failures separated by 65s (> 60s B1 timeframe; total 6 < 8 B0 threshold) -> both B0 and B1 must return TN."
