@@ -23,10 +23,8 @@ pip install -r requirements.txt
 
 ### 1. Chặng 1 — Kiểm định Manifest & SHA-256 (`scripts/validate_manifest.py`)
 ```bash
-python -m scripts.validate_manifest \
-  --manifest manifests/manifest.json \
-  --check-files \
-  --strict-48
+python -m scripts.validate_manifest --manifest manifests/manifest_b0.json --check-files --strict-48
+python -m scripts.validate_manifest --manifest manifests/manifest_b1.json --check-files --strict-48
 ```
 
 ### 2. Chặng 2 — Thu thập & cắt cửa sổ Log (`scripts/collector/cli.py`)
@@ -35,11 +33,11 @@ python -m scripts.collector.cli \
   --run-id b0-test-001 \
   --profile B0 \
   --mode batch \
-  --manifest manifests/manifest.json \
+  --manifest manifests/manifest_b0.json \
   --wazuh-alerts data/raw/b0_alerts.json \
   --suricata-eve-dir data/runs/b0 \
   --split test \
-  --control-rule-id 999999
+  --control-rule-id 100999
 ```
 
 ### 3. Chặng 3 — Chuẩn hóa & Khử trùng lặp (`scripts/normalizer/cli.py`)
@@ -56,7 +54,7 @@ python -m scripts.normalizer.cli \
 python -m scripts.oracle.cli score \
   --run-id b0-test-001 \
   --profile B0 \
-  --manifest manifests/manifest.json \
+  --manifest manifests/manifest_b0.json \
   --events data/processed/b0_events.jsonl \
   --split test \
   --append
@@ -70,34 +68,30 @@ python -m scripts.oracle.cli compare \
 ```
 
 ### 5. Chặng 5 — Điều phối trọn gói 1 lệnh (`scripts/run_pipeline.py`)
-- **Chạy đơn lẻ 1 lượt (kèm tùy chọn đối chứng với lượt đã chạy trước đó):**
 ```bash
+# Bước 1: Chạy B0
+python -m scripts.run_pipeline run \
+  --run-id b0-test-001 \
+  --profile B0 \
+  --mode batch \
+  --manifest manifests/manifest_b0.json \
+  --wazuh-alerts data/raw/b0_alerts.json \
+  --suricata-eve-dir data/runs/b0 \
+  --split test \
+  --control-rule-id 100999
+
+# Bước 2: Chạy B1 và đối chứng với B0
 python -m scripts.run_pipeline run \
   --run-id b1-test-001 \
   --profile B1 \
   --mode batch \
-  --manifest manifests/manifest.json \
+  --manifest manifests/manifest_b1.json \
   --wazuh-alerts data/raw/b1_alerts.json \
   --suricata-eve-dir data/runs/b1 \
   --split test \
-  --control-rule-id 999999 \
+  --control-rule-id 100999 \
   --compare-with-run b0-test-001
-```
-- **Chạy trọn bộ cặp đối chứng B0 + B1 (64 lượt xử lý) bằng 1 lệnh duy nhất:**
-```bash
-python -m scripts.run_pipeline pair \
-  --b0-run-id b0-test-001 \
-  --b1-run-id b1-test-001 \
-  --mode batch \
-  --manifest manifests/manifest.json \
-  --b0-wazuh-alerts data/raw/b0_alerts.json \
-  --b0-suricata-eve-dir data/runs/b0 \
-  --b1-wazuh-alerts data/raw/b1_alerts.json \
-  --b1-suricata-eve-dir data/runs/b1 \
-  --split test \
-  --control-rule-id 999999
-```
-*(Bật `--abort-on-evidence-error` khi muốn khóa chặt SHA-256 ở Bước 1 trước khi đóng gói dữ liệu; nhật ký QA từng chặng được lưu tự động tại `data/interim/<run_id>/pipeline_summary.json`.)*
+  ```
 
 ## Kiểm thử & Kiểm tra chất lượng code
 ```bash
