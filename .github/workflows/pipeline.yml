@@ -1,0 +1,86 @@
+name: Evaluation Pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - "manifests/manifest_b0.json"
+      - "manifests/manifest_b1.json"
+      - "data/raw/b0_alerts.json"
+      - "data/raw/b1_alerts.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint & Unit tests
+        run: |
+          python -m pytest -v
+          ruff check --line-length 100 .
+
+      - name: Validate & Run B0/B1 Pipeline (when real data exists)
+        run: |
+          if [ -f "manifests/manifest_b0.json" ] && [ -f "manifests/manifest_b1.json" ] \
+             && [ -f "data/raw/b0_alerts.json" ] && [ -f "data/raw/b1_alerts.json" ]; then
+            python -m scripts.validate_manifest --manifest manifests/manifest_b0.json --check-files --strict-48
+            python -m scripts.validate_manifest --manifest manifests/manifest_b1.json --check-files --strict-48
+
+            # Bước 1: Chạy B0
+            python -m scripts.run_pipeline run \
+              --run-id b0-test-001 \
+              --profile B0 \
+              --mode batch \
+              --manifest manifests/manifest_b0.json \
+              --wazuh-alerts data/raw/b0_alerts.json \
+              --suricata-eve-dir data/runs/b0 \
+              --split test \
+              --control-rule-id 100999
+
+            # Bước 2: Chạy B1 và đối chứng với B0
+            python -m scripts.run_pipeline run \
+              --run-id b1-test-001 \
+              --profile B1 \
+              --mode batch \
+              --manifest manifests/manifest_b1.json \
+              --wazuh-alerts data/raw/b1_alerts.json \
+              --suricata-eve-dir data/runs/b1 \
+              --split test \
+              --control-rule-id 100999 \
+              --compare-with-run b0-test-001
+          else
+            echo "Chưa đủ manifest_b0/b1.json hoặc b0/b1_alerts.json — tạm chỉ chạy lint & pytest."
+          fi
+
+      - name: Commit & push processed outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/processed/ reports/ || true
+          if git diff --cached --quiet; then
+            echo "Không có thay đổi mới để commit."
+            exit 0
+          fi
+          git commit -m "chore(pipeline): update processed outputs [skip ci]"
+          git pull --rebase origin ${{ github.ref_name }}
+          git push origin ${{ github.ref_name }}
