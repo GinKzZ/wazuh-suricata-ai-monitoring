@@ -71,7 +71,7 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
             b"fim-modified",
             "2026-12-09T10:04:00Z",
             "2026-12-09T10:04:30Z",
-            ["550", "100101"],
+            ["550", "100202"],
         ),
         (
             "H1-NEG-01",
@@ -91,7 +91,7 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
             b"ssh-6-failures",
             "2026-12-09T10:06:00Z",
             "2026-12-09T10:06:30Z",
-            ["5763", "100201"],
+            ["5763", "100202"],
         ),
         (
             "H2-NEG-01",
@@ -222,7 +222,7 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
                 "alert": {"signature_id": 2006445, "signature": "ET SQLi broad OR"},
             },
         },
-        # H2-POS-01 burst TP + correlation reset control marker 999999
+        # H2-POS-01 burst TP + correlation reset control marker 100999
         {
             "timestamp": "2026-12-09T10:06:10.000+0000",
             "id": "b0-h2-pos",
@@ -237,7 +237,7 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
         {
             "timestamp": "2026-12-09T10:06:20.000+0000",
             "id": "b0-ctrl-999",
-            "rule": {"id": "999999", "groups": ["lab_control"]},
+            "rule": {"id": "100999", "groups": ["lab_control"]},
         },
         # H2-NEG-01 single failure 5716 (must NOT count as FP!)
         {
@@ -345,7 +345,7 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
             "timestamp": "2026-12-09T10:04:05.000+0000",
             "id": "b1-h1-pos-1",
             "rule": {
-                "id": "100101",
+                "id": "100202",
                 "groups": ["ossec", "syscheck"],
                 "description": "Lab H1 realtime FIM modified",
             },
@@ -355,18 +355,18 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
             "timestamp": "2026-12-09T10:04:05.300+0000",
             "id": "b1-h1-pos-2",
             "rule": {
-                "id": "100101",
+                "id": "100202",
                 "groups": ["ossec", "syscheck"],
                 "description": "Lab H1 realtime FIM modified",
             },
             "syscheck": {"event": "modified", "path": "/opt/lab_fim/secret.conf"},
         },
-        # H2-POS-01 custom burst rule 100201 + control marker 999999
+        # H2-POS-01 custom burst rule 100202 + control marker 100999
         {
             "timestamp": "2026-12-09T10:06:12.000+0000",
             "id": "b1-h2-pos",
             "rule": {
-                "id": "100201",
+                "id": "100202",
                 "groups": ["syslog", "sshd", "authentication_failures"],
                 "description": "Lab H2 SSH burst",
             },
@@ -376,7 +376,7 @@ def _build_four_family_lab(tmp_path: Path) -> dict[str, Path]:
         {
             "timestamp": "2026-12-09T10:06:22.000+0000",
             "id": "b1-ctrl-999",
-            "rule": {"id": "999999", "groups": ["lab_control"]},
+            "rule": {"id": "100999", "groups": ["lab_control"]},
         },
         # H2-NEG-01 single failure 5716 (out-of-scope, TN)
         {
@@ -441,7 +441,7 @@ def test_paired_b0_b1_full_four_families_single_command_e2e(tmp_path: Path) -> N
             "--split",
             "test",
             "--control-rule-id",
-            "999999",
+            "100999",
             "--strict-exit",
         ]
     )
@@ -546,7 +546,7 @@ def test_single_run_then_compare_with_run_flag(tmp_path: Path) -> None:
             "--split",
             "test",
             "--control-rule-id",
-            "999999",
+            "100999",
         ]
     )
     assert rc_b1 == 0
@@ -575,7 +575,7 @@ def test_single_run_then_compare_with_run_flag(tmp_path: Path) -> None:
             "--split",
             "test",
             "--control-rule-id",
-            "999999",
+            "100999",
             "--compare-with-run",
             "b1-solo",
         ]
@@ -657,7 +657,7 @@ def test_fault_tolerant_tool_fail_propagates_to_oracle_and_pipeline_warnings(
         "--split",
         "test",
         "--control-rule-id",
-        "999999",
+        "100999",
     ]
     assert pipeline_main(base_argv) == 0
     assert pipeline_main([*base_argv, "--strict-exit"]) == 2
@@ -739,7 +739,7 @@ def test_idempotent_pipeline_rerun_does_not_duplicate_cases_or_events(tmp_path: 
         "--events-layout",
         "shared",
         "--control-rule-id",
-        "999999",
+        "100999",
     ]
     assert pipeline_main(argv) == 0
     assert pipeline_main(argv) == 0
