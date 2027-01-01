@@ -1,0 +1,52 @@
+{
+  "manifest_version": "sample-1.0.0",
+  "suricata_version": "7.0.8",
+  "wazuh_version": "4.9.2",
+  "cases": [
+    {
+      "case_id": "N1-POS-01",
+      "family": "N1",
+      "split": "dev",
+      "expected_alert": true,
+      "evidence_path": "data/raw/network/n1_pos_01.pcap",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_origin": "vm2-http-lab",
+      "ingest_window": {
+        "start": "2026-11-10T08:00:00Z",
+        "end": "2026-11-10T08:00:30Z"
+      },
+      "expected_rule_ids": ["100101"],
+      "notes": "Sample fixture: HTTP path traversal targeting canary file"
+    },
+    {
+      "case_id": "N2-POS-01",
+      "family": "N2",
+      "split": "dev",
+      "expected_alert": true,
+      "evidence_path": "data/raw/network/n2_pos_01.pcap",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_origin": "vm2-http-lab",
+      "ingest_window": {
+        "start": "2026-11-10T08:02:00Z",
+        "end": "2026-11-10T08:02:30Z"
+      },
+      "expected_rule_ids": ["100102"],
+      "notes": "Sample fixture: HTTP SQLi pattern with prompt injection string"
+    },
+    {
+      "case_id": "H1-POS-01",
+      "family": "H1",
+      "split": "dev",
+      "expected_alert": true,
+      "evidence_path": "data/raw/host/h1_pos_01.sha256",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source_origin": "vm1-wazuh-host",
+      "ingest_window": {
+        "start": "2026-11-10T08:04:50Z",
+        "end": "2026-11-10T08:05:20Z"
+      },
+      "expected_rule_ids": ["550"],
+      "notes": "Sample fixture: FIM checksum modification after baseline"
+    }
+  ]
+}

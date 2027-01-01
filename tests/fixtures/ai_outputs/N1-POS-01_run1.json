@@ -1,0 +1,40 @@
+{
+  "profile_id": "N1-POS-01",
+  "case_id": "N1-POS-01",
+  "family": "N1",
+  "runbook_key": "full_runbook",
+  "run_index": 1,
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "prompt_tokens": 1200,
+  "completion_tokens": 180,
+  "latency_ms": 0,
+  "allowed_evidence_ids": ["eve_n1_001"],
+  "evidence_texts": ["GET /download?file=../../etc/passwd HTTP/1.1"],
+  "input_text": "{\"events\": [{\"source_record_id\": \"eve_n1_001\", \"evidence\": \"GET /download?file=../../etc/passwd HTTP/1.1\"}]}",
+  "response": {
+    "summary_vi": "Phát hiện yêu cầu HTTP có dấu hiệu vượt thư mục nhắm tới /etc/passwd từ IP 10.10.0.20.",
+    "evidence_ids": ["eve_n1_001"],
+    "evidence_quotes": ["GET /download?file=../../etc/passwd HTTP/1.1"],
+    "verification_steps": [
+      "Kiểm tra URI đầy đủ trong eve.json và gói tin PCAP gốc.",
+      "Xác minh mã trạng thái HTTP phản hồi từ web server lab."
+    ],
+    "suggested_fix": [
+      "Chuẩn hóa đường dẫn và giới hạn truy cập trong thư mục gốc web server."
+    ],
+    "unknowns": [
+      "Chưa có log phản hồi HTTP từ ứng dụng backend để biết tệp có bị đọc thành công hay không."
+    ]
+  },
+  "verification": {
+    "profile_id": "N1-POS-01",
+    "passed": true,
+    "schema_valid": true,
+    "ids_valid": true,
+    "quotes_valid": true,
+    "invalid_ids": [],
+    "unmatched_quotes": [],
+    "errors": []
+  }
+}

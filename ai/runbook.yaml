@@ -1,0 +1,105 @@
+# Local SOC Triage Runbook for Wazuh + Suricata Lab
+# Used by ai/ai_assistant.py to ground LLM triage output without RAG/vector DB.
+
+families:
+  N1_HTTP_TRAVERSAL:
+    title: "N1 - Dò tìm vượt thư mục qua HTTP (HTTP Path Traversal)"
+    rule_ids:
+      - "suricata_traversal"
+      - "wazuh_web"
+      - "100101"
+      - "31104"
+    technical_meaning: >
+      Phát hiện yêu cầu HTTP chứa mẫu duyệt thư mục tương đối (như ../, ..\, hoặc dạng
+      mã hóa %2e%2e%2f) nhằm truy cập tệp nhạy cảm hoặc tệp canary ngoài thư mục gốc web.
+    verification_checks:
+      - "Kiểm tra URI đầy đủ và tham số truy vấn trong eve.json hoặc gói tin PCAP gốc."
+      - "Xác minh mã trạng thái HTTP phản hồi (200 OK hay 403/404) từ log web server nếu có."
+      - "Đối chiếu đường dẫn được yêu cầu với tệp canary hoặc tài nguyên hệ thống trên VM2."
+    manual_remediation:
+      - "Chuẩn hóa và kiểm tra hợp lệ đường dẫn (path canonicalization) trên ứng dụng web lab."
+      - "Chặn truy cập ngoài thư mục gốc tài liệu (document root) tại cấu hình web server."
+      - "Giữ nguyên rule phát hiện và theo dõi IP nguồn nếu lưu lượng lặp lại."
+    limitations:
+      - "Lab chỉ dùng HTTP thuần để quan sát payload; không kết luận khả năng phát hiện qua HTTPS."
+      - "Thiếu log ứng dụng backend nếu chỉ có bản ghi Suricata/Wazuh ở tầng mạng."
+
+  N2_HTTP_SQLI:
+    title: "N2 - Mẫu tiêm nhiễm SQL qua HTTP (HTTP SQL Injection Pattern)"
+    rule_ids:
+      - "suricata_sqli"
+      - "wazuh_web"
+      - "100102"
+      - "31103"
+    technical_meaning: >
+      Phát hiện tham số HTTP chứa cấu trúc cú pháp nghi vấn SQL injection (ví dụ ' OR 1=1--,
+      UNION SELECT) vượt ra ngoài từ khóa tìm kiếm thông thường.
+    verification_checks:
+      - "Kiểm tra nguyên văn chuỗi tham số truy vấn trong eve.json / PCAP để phân biệt với từ khóa thông thường (ví dụ War OR Peace)."
+      - "Kiểm tra log ứng dụng web hoặc cơ sở dữ liệu (nếu có) để xác định truy vấn có thực sự được thực thi hay không."
+      - "Xác minh xem cảnh báo có xuất hiện trùng lặp nhiều lần cho cùng một request hay không."
+    manual_remediation:
+      - "Áp dụng truy vấn tham số hóa (parameterized queries / prepared statements) trong mã nguồn ứng dụng."
+      - "Siết chặt kiểm tra đầu vào (allowlist) cho tham số truy vấn của lab."
+      - "Rà soát và tinh chỉnh PCRE trong tập luật B1 nếu xuất hiện cảnh báo giả trên từ khóa thông thường."
+    limitations:
+      - "Phát hiện dựa trên mẫu HTTP (pattern-based), không tự động chứng minh backend đã bị khai thác thành công."
+
+  H1_FIM:
+    title: "H1 - Giám sát toàn vẹn tệp tin (File Integrity Monitoring)"
+    rule_ids:
+      - "wazuh_fim"
+      - "550"
+      - "554"
+      - "553"
+      - "100201"
+    technical_meaning: >
+      Wazuh syscheck phát hiện thay đổi mã băm (checksum), nội dung hoặc quyền truy cập đối với
+      tệp nằm trong thư mục giám sát lab (/opt/lab_fim/) sau khi đã thiết lập baseline.
+    verification_checks:
+      - "Đối chiếu mã băm SHA256 trước và sau sự kiện của tệp bị thay đổi."
+      - "Xác nhận thao tác sửa đổi diễn ra sau khi FIM đã hoàn tất quét baseline ban đầu."
+      - "Kiểm tra nhật ký thao tác trên VM1 để xác định người dùng hoặc tiến trình thực hiện sửa đổi."
+    manual_remediation:
+      - "Xác minh với quản trị viên xem thay đổi tệp có nằm trong kế hoạch bảo trì hợp lệ hay không."
+      - "Khôi phục tệp từ bản sao lưu sạch nếu thay đổi không được ủy quyền."
+      - "Kiểm tra quyền ghi (permissions) trên thư mục giám sát."
+    limitations:
+      - "Cảnh báo FIM chỉ cho biết tệp đã bị thay đổi; cần kiểm tra thêm log hệ thống nếu cần xác định ngữ cảnh đầy đủ."
+
+  H2_SSH_BURST:
+    title: "H2 - Chuỗi đăng nhập SSH thất bại liên tiếp (SSH Failure Burst)"
+    rule_ids:
+      - "wazuh_ssh_burst"
+      - "5710"
+      - "5712"
+      - "5716"
+      - "5720"
+      - "100202"
+    technical_meaning: >
+      Wazuh phát hiện chuỗi sự kiện đăng nhập SSH thất bại liên tiếp vượt ngưỡng tần suất trong
+      cửa sổ thời gian tương quan (timeframe) từ cùng nguồn hoặc nhắm vào tài khoản lab.
+    verification_checks:
+      - "Kiểm tra số lần thất bại và dấu thời gian trong /var/log/auth.log để xác nhận vượt ngưỡng burst (phân biệt với 1-2 lần gõ nhầm)."
+      - "Xác minh trạng thái bộ đếm tương quan giữa các ca thử nghiệm (đã reset hoặc qua timeframe)."
+      - "Kiểm tra xem có sự kiện đăng nhập thành công ngay sau chuỗi thất bại hay không."
+    manual_remediation:
+      - "Xác minh chủ sở hữu IP nguồn và tài khoản mục tiêu trong danh sách truy cập hợp lệ."
+      - "Đảm bảo tắt đăng nhập SSH bằng mật khẩu, chỉ cho phép xác thực bằng khóa SSH (id_ed25519)."
+      - "Áp dụng giới hạn tốc độ hoặc chặn IP thủ công theo quy trình vận hành nếu là truy cập trái phép."
+    limitations:
+      - "Trợ lý AI không tự động chặn IP hoặc thay đổi cấu hình SSH; cần người vận hành kiểm tra và thực hiện."
+
+  NO_ALERT_OR_MISSING_EVIDENCE:
+    title: "Không có cảnh báo hoặc thiếu bằng chứng nguồn"
+    rule_ids: []
+    technical_meaning: >
+      Hồ sơ đầu vào không chứa cảnh báo hợp lệ hoặc thiếu dấu vết bằng chứng nguồn (PCAP/EVE/log gốc)
+      để kết luận sự cố an ninh.
+    verification_checks:
+      - "Kiểm tra lại nhật ký nhập dữ liệu (collector), offset đầu/cuối và trạng thái tool_fail."
+      - "Xác minh xem ca thử nghiệm là ca âm hợp lệ (không cần báo động) hay lỗi thu thập dữ liệu."
+    manual_remediation:
+      - "Không kết luận có tấn công khi thiếu bằng chứng; rà soát pipeline thu thập nếu nghi ngờ bỏ sót."
+    limitations:
+      - "Không có dữ liệu cảnh báo hoặc bằng chứng nguồn đầy đủ để tóm tắt sự cố."
